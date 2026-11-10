@@ -17,6 +17,8 @@ interface RoomCardProps {
   /** Chỉ dùng ở màn Nhiệm vụ — làm mờ + đổi nền pastel khi phòng đã Hoàn thành/DND/Refused,
    *  giúp nhân viên phân biệt ngay phòng nào đã xong. Sơ đồ phòng (Admin) KHÔNG dùng cờ này. */
   dimSettled?: boolean;
+  /** Chỉ xem (Nhân viên HK trên Sơ đồ phòng): không bấm mở bảng chi tiết, không hiệu ứng nhấc thẻ */
+  readOnly?: boolean;
 }
 
 const SETTLED_BG: Record<string, string> = {
@@ -25,7 +27,7 @@ const SETTLED_BG: Record<string, string> = {
   'Refused': 'bg-purple-50',
 };
 
-function RoomCard({ room, onClick, special, dimSettled }: RoomCardProps) {
+function RoomCard({ room, onClick, special, dimSettled, readOnly }: RoomCardProps) {
   const { border, bg: defaultBg } = getRoomCardStyle(room.HkStatus, room.isInspecting);
   const combinedNote = combineNotes(room.GhiChu, room.GhiChuNV, room.GhiChuAdmin);
   const { dnd, rf } = hasDndOrRf(combinedNote);
@@ -70,8 +72,8 @@ function RoomCard({ room, onClick, special, dimSettled }: RoomCardProps) {
 
   return (
     <div
-      onClick={onClick}
-      className={`group relative h-full cursor-pointer transition-all duration-200 hover:-translate-y-0.5 ${isSettled ? 'opacity-60' : ''}`}
+      onClick={readOnly ? undefined : onClick}
+      className={`group relative h-full transition-all duration-200 ${readOnly ? 'cursor-default' : 'cursor-pointer hover:-translate-y-0.5'} ${isSettled ? 'opacity-60' : ''}`}
     >
       {/* Khung cửa (gờ nổi ngoài) */}
       <div className={`relative h-full overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_2px_6px_rgba(15,23,42,0.08),0_8px_18px_-8px_rgba(15,23,42,0.18)] group-hover:shadow-[0_4px_10px_rgba(15,23,42,0.10),0_14px_26px_-10px_rgba(15,23,42,0.25)] transition-shadow ${special ? 'p-3 pl-5' : 'p-2 pl-3.5'}`}>
