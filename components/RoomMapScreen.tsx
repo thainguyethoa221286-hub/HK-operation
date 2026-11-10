@@ -38,7 +38,9 @@ export default function RoomMapScreen({ rooms, setRooms, staffList, account }: R
   }, {});
   const floors = Object.keys(byFloor).sort((a, b) => Number(a) - Number(b));
 
-  const openModal = (room: Room) => setActiveRoom(room);
+  // NHÂN VIÊN HK: chỉ XEM sơ đồ phòng — không mở bảng chi tiết phòng, không Đồng bộ AI
+  const viewOnly = account?.vaiTro === 'HKStaff';
+  const openModal = (room: Room) => { if (!viewOnly) setActiveRoom(room); };
   const closeModal = () => setActiveRoom(null);
 
   const handleSave = async (maPhong: string, changesIn: Partial<Room>) => {
@@ -194,12 +196,16 @@ export default function RoomMapScreen({ rooms, setRooms, staffList, account }: R
       <div className="flex items-center justify-between flex-wrap gap-3 mb-4">
         <h1 className="text-[19px] font-bold">Sơ đồ phòng khách sạn</h1>
         <div className="flex items-center gap-3.5 flex-wrap">
+          {viewOnly ? (
+            <span className="rounded-lg px-3 py-1.5 text-[12px] font-bold text-slate-600 bg-white/80 border border-slate-200">Chỉ xem</span>
+          ) : (
           <button
             onClick={() => fileInputRef.current?.click()}
             className="bg-white border border-slate-300 rounded-lg px-3.5 py-2 text-[13px] font-bold text-blue-600 flex items-center gap-1.5"
           >
             <RefreshCw className="w-3.5 h-3.5" /> ĐỒNG BỘ AI
           </button>
+          )}
           <input ref={fileInputRef} type="file" accept="application/pdf" className="hidden" onChange={handlePdfUpload} />
           <div className="flex gap-3.5 flex-wrap text-xs text-slate-500 hk-on-bg">
             {LEGEND.map((l) => (
@@ -220,7 +226,7 @@ export default function RoomMapScreen({ rooms, setRooms, staffList, account }: R
               const isSpecial = SPECIAL_ROOMS.includes(room.MaPhong);
               return (
                 <div key={room.MaPhong} className={isSpecial ? 'col-span-2' : ''}>
-                  <RoomCard room={room} onClick={() => openModal(room)} special={isSpecial} />
+                  <RoomCard room={room} onClick={() => openModal(room)} special={isSpecial} readOnly={viewOnly} />
                 </div>
               );
             })}
