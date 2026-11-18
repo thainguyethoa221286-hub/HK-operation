@@ -215,6 +215,16 @@ export default function RoomTaskModal({ room, onUpdate, onClose }: RoomTaskModal
             >
               {room.MaPhong}
             </span>
+            {/* LÁ THAY GA — góc biển số phòng */}
+            {showLinen && (
+              <span
+                className="absolute -top-2.5 -right-2.5 w-7 h-7 rounded-full bg-emerald-50 border-2 border-white flex items-center justify-center shadow-[0_2px_6px_rgba(0,0,0,0.35)]"
+                aria-label="Hôm nay đến lịch thay ga giường"
+                title="Thay ga giường"
+              >
+                <Leaf className="w-4 h-4 text-emerald-600 fill-emerald-400" />
+              </span>
+            )}
             <span
               className="block mt-1 text-center text-[11px] font-extrabold tracking-[0.25em] text-slate-700"
               style={{ textShadow: '0 1px 0 rgba(255,255,255,0.9)' }}
