@@ -5,9 +5,9 @@ import { isPmLabel, labelNames } from '@/lib/assignHelpers';
 import type { Room } from '@/lib/types';
 import {
   getRoomCardStyle, FoStatusIcon, FlagBadgeIcons, NoteIcons, hasDndOrRf, combineNotes, formatDateShort,
-  FO_STATUS_LABEL, stripCodesFromNote, LinenChangeIcon, formatTimeOnly, getRoomGroup, ROOM_GROUP_TONE,
+  FO_STATUS_LABEL, stripCodesFromNote, LinenChangeIcon, checkLinenChange, formatTimeOnly, getRoomGroup, ROOM_GROUP_TONE,
 } from '@/lib/roomStyles';
-import { Zap, Check, ClipboardList } from 'lucide-react';
+import { Zap, Check, ClipboardList, Leaf } from 'lucide-react';
 
 interface RoomCardProps {
   room: Room;
@@ -320,6 +320,17 @@ function SettledDoor({ room, onClick, special }: { room: Room; onClick: () => vo
                 <span key={i} className={`font-light leading-[1.05] text-slate-900 ${special ? 'text-[15px]' : 'text-[12px]'}`}>{d}</span>
               ))}
             </div>
+
+            {/* LÁ THAY GA — ngay góc cạnh số phòng (đến lịch thay ga giường hôm nay) */}
+            {checkLinenChange(room) && (
+              <span
+                className={`absolute top-[5%] ${special ? 'left-[28%]' : 'left-[32%]'} inline-flex items-center justify-center rounded-md bg-emerald-50 border border-emerald-200 p-[3px] shadow-[0_1px_2px_rgba(0,0,0,0.3)]`}
+                aria-label="Hôm nay đến lịch thay ga giường"
+                title="Thay ga giường"
+              >
+                <Leaf className="w-3 h-3 text-emerald-600 fill-emerald-400" />
+              </span>
+            )}
 
             {/* Mắt thần */}
             <span className="absolute left-[56%] top-[36%] w-[7px] h-[7px] rounded-full bg-gradient-to-br from-slate-100 to-slate-500 shadow-[0_1px_1px_rgba(0,0,0,0.4),inset_0_0_0_1.5px_rgba(51,65,85,0.6)]" />
