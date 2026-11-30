@@ -15,7 +15,7 @@ export type FoStatus =
 /* =========================================================
    MODULE NHIỆM VỤ + RBAC
    ========================================================= */
-export type Role = 'Admin' | 'GiamSat' | 'HKStaff';
+export type Role = 'Admin' | 'GiamSat' | 'HKStaff' | 'KyThuat';
 
 export interface Account {
   id: string;
@@ -41,6 +41,8 @@ export const MODULE_LABELS: Record<string, string> = {
 export function getDefaultModulesForRole(role: Role): string[] {
   if (role === 'Admin') return [...ALL_MODULE_KEYS];
   if (role === 'GiamSat') return ALL_MODULE_KEYS.filter((m) => m !== 'settings');
+  // Kỹ thuật: chỉ Maintenance và Task (Task chỉ hiện các bảng HK đã mở cho Kỹ thuật)
+  if (role === 'KyThuat') return ['maintenance', 'task'];
   return ['nhiemvu'];
 }
 
@@ -66,6 +68,7 @@ export const ROLE_LABELS: Record<Role, string> = {
   Admin: 'Admin',
   GiamSat: 'Giám sát',
   HKStaff: 'Nhân viên HK',
+  KyThuat: 'Kỹ thuật',
 };
 
 /** 1 dòng lịch sử thao tác của 1 phòng trong ngày — lưu ở tab riêng "LichSuDon",
@@ -134,7 +137,9 @@ export interface MaintenanceIssue {
   reportedBy: string;
   reportedDate: string; // dd/MM/yyyy
   status: 'Đang xử lý' | 'Đã xong';
-  dueDate: string; // ngày hẹn, rỗng nếu chưa hẹn
+  dueDate: string; // ngày hẹn (Hẹn ngày sửa), rỗng nếu chưa hẹn
+  /** Ghi chú theo thời gian, mỗi dòng: "[dd/MM HH:mm · Tên] nội dung" — ghi thêm, không ghi đè */
+  notes: string;
 }
 
 /** ===== MODULE TASK CHART (Nhiệm vụ định kỳ dạng bảng) ===== */
@@ -142,6 +147,8 @@ export interface TaskChart {
   id: string;
   title: string;
   palette: 1 | 2 | 3;
+  /** HK bấm "Mở cho Kỹ thuật" thì tài khoản Kỹ thuật mới thấy bảng này (chỉ xem) */
+  sharedEng: boolean;
 }
 export interface TaskChartCell {
   chartId: string;
