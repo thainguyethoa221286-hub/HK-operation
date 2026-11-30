@@ -424,7 +424,7 @@ export async function sbGetTaskCharts(): Promise<{ charts: TaskChart[]; cells: T
   if (chartsRes.error) throw new Error('Supabase getTaskCharts lỗi: ' + chartsRes.error.message);
   if (cellsRes.error) throw new Error('Supabase getTaskCharts (cells) lỗi: ' + cellsRes.error.message);
   const charts: TaskChart[] = (chartsRes.data || []).map((row: any) => ({
-    id: str(row.chart_id), title: str(row.title), palette: (Number(row.palette) || 1) as any,
+    id: str(row.chart_id), title: str(row.title), palette: (Number(row.palette) || 1) as any, sharedEng: !!row.shared_eng,
   }));
   const cells: TaskChartCell[] = (cellsRes.data || []).map((row: any) => ({
     chartId: str(row.chart_id), maPhong: str(row.ma_phong), checked: !!row.checked, note: str(row.note),
@@ -437,7 +437,7 @@ export async function sbCreateTaskChart(title: string): Promise<{ success: boole
   const id = 'TC' + Date.now();
   const { error } = await supabase.from('hkpro_task_charts').insert({ chart_id: id, title: title || '', palette: 1 });
   if (error) return { success: false, error: 'Supabase createTaskChart lỗi: ' + error.message };
-  return { success: true, chart: { id, title: title || '', palette: 1 } };
+  return { success: true, chart: { id, title: title || '', palette: 1, sharedEng: false } };
 }
 
 /** Xoá 1 bảng Task Chart — xoá cả hkpro_task_charts LẪN toàn bộ ô dữ liệu liên quan (ON DELETE CASCADE) */
@@ -482,6 +482,7 @@ function maintenanceRowToIssue(row: any): MaintenanceIssue {
     reportedDate: str(row.reported_date),
     status: (str(row.status) || 'Đang xử lý') as any,
     dueDate: str(row.due_date),
+    notes: str(row.notes),
   };
 }
 
@@ -504,11 +505,12 @@ export async function sbCreateMaintenanceIssue(roomNo: string, issueDescription:
 }
 
 /** Cập nhật 1 phần (issueDescription/status/dueDate) — field nào không truyền thì giữ nguyên */
-export async function sbUpdateMaintenanceIssue(id: number, changes: { issueDescription?: string; status?: string; dueDate?: string }): Promise<{ success: boolean }> {
+export async function sbUpdateMaintenanceIssue(id: number, changes: { issueDescription?: string; status?: string; dueDate?: string; notes?: string }): Promise<{ success: boolean }> {
   const row: Record<string, any> = {};
   if (changes.issueDescription !== undefined) row.issue_description = changes.issueDescription;
   if (changes.status !== undefined) row.status = changes.status;
   if (changes.dueDate !== undefined) row.due_date = changes.dueDate;
+  if (changes.notes !== undefined) row.notes = changes.notes;
   const { error } = await supabase.from('hkpro_maintenance_issues').update(row).eq('id', id);
   if (error) return { success: false };
   return { success: true };
@@ -732,6 +734,13 @@ export async function sbSaveAssignGroups(groups: Group[]): Promise<{ success: bo
     { id: 1, groups_json: groups, updated_at: new Date().toISOString() },
     { onConflict: 'id' }
   );
+  if (error) return { success: false };
+  return { success: true };
+}
+
+/** HK mở / đóng 1 bảng Task cho tài khoản Kỹ thuật xem */
+export async function sbUpdateTaskChartShare(chartId: string, sharedEng: boolean): Promise<{ success: boolean }> {
+  const { error } = await supabase.from('hkpro_task_charts').update({ shared_eng: !!sharedEng }).eq('chart_id', chartId);
   if (error) return { success: false };
   return { success: true };
 }
