@@ -199,6 +199,7 @@ export default function SettingsScreen({ account }: SettingsScreenProps) {
                         <option value="Admin">Admin</option>
                         <option value="GiamSat">Giám sát</option>
                         <option value="HKStaff">HK Staff</option>
+                        <option value="KyThuat">Kỹ thuật</option>
                       </select>
                       <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
                     </div>
@@ -324,4 +325,5 @@ const ROLE_BADGE: Record<string, { label: string; cls: string }> = {
   Admin: { label: 'Admin', cls: 'bg-amber-500/10 border-amber-400/50 text-amber-300' },
   GiamSat: { label: 'Giám Sát', cls: 'bg-sky-500/10 border-sky-400/50 text-sky-300' },
   HKStaff: { label: 'HK Staff', cls: 'bg-slate-700/40 border-slate-500/60 text-slate-300' },
+  KyThuat: { label: 'Kỹ thuật', cls: 'bg-orange-500/10 border-orange-400/50 text-orange-300' },
 };
