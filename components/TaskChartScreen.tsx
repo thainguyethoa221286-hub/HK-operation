@@ -3,10 +3,12 @@
 import { useEffect, useState } from 'react';
 import { Search, Plus } from 'lucide-react';
 import type { TaskChart, TaskChartCell, Room } from '@/lib/types';
-import { getTaskCharts, createTaskChart, deleteTaskChart, updateTaskChartMeta, updateTaskCell } from '@/lib/api';
+import { getTaskCharts, createTaskChart, deleteTaskChart, updateTaskChartMeta, updateTaskCell, updateTaskChartShare } from '@/lib/api';
 import TaskChartCard from './TaskChartCard';
 
-export default function TaskChartScreen({ rooms = [] }: { rooms?: Room[] }) {
+export default function TaskChartScreen({ rooms = [], viewerRole = 'Admin' }: { rooms?: Room[]; viewerRole?: string }) {
+  // Tài khoản Kỹ thuật: chỉ xem các bảng HK đã mở cho Kỹ thuật, không thêm/sửa/xoá
+  const isEng = viewerRole === 'KyThuat';
   const [charts, setCharts] = useState<TaskChart[]>([]);
   const [cells, setCells] = useState<TaskChartCell[]>([]);
   const [loading, setLoading] = useState(true);
@@ -27,6 +29,8 @@ export default function TaskChartScreen({ rooms = [] }: { rooms?: Room[] }) {
     return () => clearInterval(timer);
   }, []);
 
+  const visibleCharts = isEng ? charts.filter((c) => c.sharedEng) : charts;
+
   const handleAddChart = async () => {
     const title = newTitle.trim() || 'Task mới';
     setNewTitle('');
@@ -46,6 +50,11 @@ export default function TaskChartScreen({ rooms = [] }: { rooms?: Room[] }) {
   const handleUpdateMeta = async (chartId: string, title: string, palette: number) => {
     setCharts((prev) => prev.map((c) => (c.id === chartId ? { ...c, title, palette: palette as 1 | 2 | 3 } : c)));
     await updateTaskChartMeta(chartId, title, palette);
+  };
+
+  const handleToggleShare = async (chartId: string, shared: boolean) => {
+    setCharts((prev) => prev.map((c) => (c.id === chartId ? { ...c, sharedEng: shared } : c)));
+    await updateTaskChartShare(chartId, shared);
   };
 
   const handleUpdateCell = async (chartId: string, maPhong: string, checked: boolean, note: string) => {
@@ -76,7 +85,7 @@ export default function TaskChartScreen({ rooms = [] }: { rooms?: Room[] }) {
             className="flex-1 text-sm outline-none bg-transparent"
           />
         </div>
-        <div className="flex items-center gap-2">
+        {!isEng && <div className="flex items-center gap-2">
           <input
             value={newTitle}
             onChange={(e) => setNewTitle(e.target.value)}
@@ -89,7 +98,7 @@ export default function TaskChartScreen({ rooms = [] }: { rooms?: Room[] }) {
           >
             <Plus className="w-4 h-4" /> THÊM TASK MỚI
           </button>
-        </div>
+        </div>}
       </div>
 
       {/* Chú thích chấm tình trạng phòng + nhãn NOTED */}
@@ -104,17 +113,21 @@ export default function TaskChartScreen({ rooms = [] }: { rooms?: Room[] }) {
 
       {loading ? (
         <div className="text-sm text-slate-400 text-center py-10">Đang tải...</div>
-      ) : charts.length === 0 ? (
-        <div className="text-sm text-slate-400 text-center py-10">Chưa có bảng Task nào — bấm "THÊM TASK MỚI" để tạo bảng đầu tiên.</div>
+      ) : visibleCharts.length === 0 ? (
+        <div className="text-sm text-slate-400 text-center py-10">
+          {isEng ? 'Chưa có bảng Task nào được HK mở cho Kỹ thuật.' : 'Chưa có bảng Task nào — bấm "THÊM TASK MỚI" để tạo bảng đầu tiên.'}
+        </div>
       ) : (
         <div className="space-y-5">
-          {charts.map((chart) => (
+          {visibleCharts.map((chart) => (
             <TaskChartCard
               key={chart.id}
               chart={chart}
               cells={cells.filter((c) => c.chartId === chart.id)}
               search={search}
               rooms={rooms}
+              readOnly={isEng}
+              onToggleShare={(shared) => handleToggleShare(chart.id, shared)}
               onDelete={() => handleDeleteChart(chart.id)}
               onUpdateMeta={(title, palette) => handleUpdateMeta(chart.id, title, palette)}
               onUpdateCell={(maPhong, checked, note) => handleUpdateCell(chart.id, maPhong, checked, note)}
