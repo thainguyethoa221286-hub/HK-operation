@@ -5,6 +5,12 @@ import { Wrench, Printer, Plus, CalendarClock, Trash2, Check, Clock, MoreHorizon
 import type { MaintenanceIssue } from '@/lib/types';
 import { getMaintenanceIssues, createMaintenanceIssue, updateMaintenanceIssue, deleteMaintenanceIssue } from '@/lib/api';
 
+const ACCOUNT_KEY = 'hk_pro_account';
+/** Thời điểm hiện trong ghi chú: "dd/MM HH:mm" */
+function noteStamp(d: Date): string {
+  return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+
 /** "dd/MM/yyyy" -> Date (00:00) */
 function parseDMY(s: string): Date | null {
   const m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
@@ -55,6 +61,16 @@ export default function MaintenanceScreen() {
   const [newDesc, setNewDesc] = useState('');
   const [newReporter, setNewReporter] = useState('');
   const [saving, setSaving] = useState(false);
+
+  // Ghi chú: tên người đang đăng nhập (đọc từ tài khoản lưu trên máy) + ô gõ nháp theo từng sự cố
+  const [authorName, setAuthorName] = useState('');
+  const [noteDrafts, setNoteDrafts] = useState<Record<number, string>>({});
+  useEffect(() => {
+    try {
+      const acc = JSON.parse(localStorage.getItem(ACCOUNT_KEY) || 'null');
+      setAuthorName(acc?.hoTen || '');
+    } catch {}
+  }, []);
 
   const printRef = useRef<HTMLDivElement>(null);
 
@@ -169,6 +185,18 @@ export default function MaintenanceScreen() {
     await updateMaintenanceIssue(id, { dueDate: '' });
   };
 
+  /** Thêm 1 dòng ghi chú vào cuối (không ghi đè ghi chú cũ) */
+  const handleAddNote = async (issue: MaintenanceIssue) => {
+    const text = (noteDrafts[issue.id] || '').trim();
+    if (!text) return;
+    const who = authorName || 'Chưa rõ';
+    const line = `[${noteStamp(new Date())} · ${who}] ${text}`;
+    const notes = issue.notes ? `${issue.notes}\n${line}` : line;
+    setIssues((prev) => prev.map((i) => (i.id === issue.id ? { ...i, notes } : i)));
+    setNoteDrafts((prev) => ({ ...prev, [issue.id]: '' }));
+    await updateMaintenanceIssue(issue.id, { notes });
+  };
+
   const handleDelete = async (id: number) => {
     setMenuId(null);
     setConfirmDeleteId(null);
@@ -200,7 +228,7 @@ export default function MaintenanceScreen() {
     if (issue.dueDate)
       return (
         <span className="inline-flex items-center gap-1.5 rounded-full border border-blue-200 bg-blue-50 text-blue-700 px-2.5 py-1 text-[11px] font-bold whitespace-nowrap">
-          <span className="w-1.5 h-1.5 rounded-full bg-blue-500" /> Hẹn lịch sửa · {formatReportedDate(issue.dueDate).slice(0, 5)}
+          <span className="w-1.5 h-1.5 rounded-full bg-blue-500" /> Hẹn ngày sửa · {formatReportedDate(issue.dueDate).slice(0, 5)}
         </span>
       );
     return (
@@ -259,6 +287,41 @@ export default function MaintenanceScreen() {
       </div>
     );
 
+  /** Ghi chú theo thời gian: hiện các dòng đã ghi + ô thêm dòng mới */
+  const NotesBox = (issue: MaintenanceIssue) => {
+    const lines = issue.notes ? issue.notes.split('\n').filter((l) => l.trim()) : [];
+    return (
+      <div className="mt-2">
+        {lines.length > 0 && (
+          <div className="space-y-1 mb-1.5">
+            {lines.map((l, i) => (
+              <div key={i} className="text-[11.5px] text-slate-600 bg-slate-50 border border-slate-100 rounded-lg px-2 py-1 leading-snug break-words">
+                {l}
+              </div>
+            ))}
+          </div>
+        )}
+        <div className="flex items-center gap-1.5">
+          <input
+            value={noteDrafts[issue.id] || ''}
+            onChange={(e) => setNoteDrafts((prev) => ({ ...prev, [issue.id]: e.target.value }))}
+            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleAddNote(issue); } }}
+            placeholder="Thêm ghi chú…"
+            className="flex-1 min-w-0 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs bg-white"
+          />
+          <button
+            type="button"
+            onClick={() => handleAddNote(issue)}
+            disabled={!(noteDrafts[issue.id] || '').trim()}
+            className="rounded-lg px-3 py-1.5 text-xs font-bold text-slate-700 border border-slate-200 bg-white disabled:opacity-40"
+          >
+            Thêm
+          </button>
+        </div>
+      </div>
+    );
+  };
+
   const ActionMenu = (issue: MaintenanceIssue) => (
     <div className="relative inline-block">
       <button
@@ -271,7 +334,7 @@ export default function MaintenanceScreen() {
       {menuId === issue.id && (
         <div className="absolute right-0 top-full mt-1 z-30 w-48 rounded-xl bg-white border border-slate-200 shadow-xl p-1 text-left">
           <button onClick={() => openSchedule(issue)} className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-50">
-            <CalendarClock className="w-3.5 h-3.5 text-blue-600" /> {issue.dueDate ? 'Đổi lịch hẹn' : 'Hẹn lịch sửa'}
+            <CalendarClock className="w-3.5 h-3.5 text-blue-600" /> {issue.dueDate ? 'Đổi ngày hẹn' : 'Hẹn ngày sửa'}
           </button>
           <button
             onClick={() => {
@@ -455,6 +518,7 @@ export default function MaintenanceScreen() {
                         <td className="px-3 py-2.5 min-w-[180px]" data-desc={issue.id}>
                           {DescInput(issue)}
                           {ScheduleBox(issue)}
+                          {NotesBox(issue)}
                         </td>
                         <td className="px-3 py-3">
                           <div className="text-[13px] font-bold text-slate-700 tabular-nums">{formatReportedDate(issue.reportedDate)}</div>
@@ -488,6 +552,7 @@ export default function MaintenanceScreen() {
                       {DescInput(issue, true)}
                       {ScheduleBox(issue)}
                     </div>
+                    <div className="pl-2">{NotesBox(issue)}</div>
                     <div className="mt-2.5 pt-2.5 border-t border-slate-100 flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2 min-w-0 flex-wrap">
                         {StatusBadge(issue)}
@@ -525,11 +590,14 @@ export default function MaintenanceScreen() {
             {filteredIssues.map((issue) => (
               <tr key={issue.id}>
                 <td className="border border-slate-300 px-2 py-1.5 font-bold">{issue.roomNo}</td>
-                <td className="border border-slate-300 px-2 py-1.5">{issue.issueDescription}</td>
+                <td className="border border-slate-300 px-2 py-1.5">
+                  {issue.issueDescription}
+                  {issue.notes && <div className="text-[11px] text-slate-500 mt-1 whitespace-pre-line">{issue.notes}</div>}
+                </td>
                 <td className="border border-slate-300 px-2 py-1.5">{issue.reportedBy}</td>
                 <td className="border border-slate-300 px-2 py-1.5">{formatReportedDate(issue.reportedDate)}</td>
                 <td className="border border-slate-300 px-2 py-1.5">
-                  {issue.status === 'Đã xong' ? 'Đã xong' : issue.dueDate ? `Hẹn sửa ${formatReportedDate(issue.dueDate)}` : 'Đang xử lý'}
+                  {issue.status === 'Đã xong' ? 'Đã xong' : issue.dueDate ? `Hẹn ngày sửa ${formatReportedDate(issue.dueDate)}` : 'Đang xử lý'}
                 </td>
               </tr>
             ))}
