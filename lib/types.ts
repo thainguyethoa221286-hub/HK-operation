@@ -41,8 +41,8 @@ export const MODULE_LABELS: Record<string, string> = {
 export function getDefaultModulesForRole(role: Role): string[] {
   if (role === 'Admin') return [...ALL_MODULE_KEYS];
   if (role === 'GiamSat') return ALL_MODULE_KEYS.filter((m) => m !== 'settings');
-  // Kỹ thuật: chỉ Maintenance và Task (Task chỉ hiện các bảng HK đã mở cho Kỹ thuật)
-  if (role === 'KyThuat') return ['maintenance', 'task'];
+  // Kỹ thuật: Sơ đồ sửa chữa (chỉ thẻ đang sửa), Maintenance, Task (chỉ bảng HK đã mở)
+  if (role === 'KyThuat') return ['sodo', 'maintenance', 'task'];
   return ['nhiemvu'];
 }
 
