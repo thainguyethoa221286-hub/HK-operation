@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Trash2, Printer, ChevronDown } from 'lucide-react';
+import { Trash2, Printer, ChevronDown, Wrench } from 'lucide-react';
 import type { TaskChart, TaskChartCell, Room } from '@/lib/types';
 
 /** 55 phòng CỐ ĐỊNH chia theo tầng (777/888/999 thuộc tầng 7/8/9; 102, 104 ghép chung tầng 9) */
@@ -73,13 +73,17 @@ interface TaskChartCardProps {
   onDelete: () => void;
   onUpdateMeta: (title: string, palette: number) => void;
   onUpdateCell: (maPhong: string, checked: boolean, note: string) => void;
+  /** Tài khoản Kỹ thuật: chỉ xem, không sửa tên/màu/xoá/tích phòng */
+  readOnly?: boolean;
+  /** HK bấm mở / đóng bảng này cho Kỹ thuật xem */
+  onToggleShare?: (shared: boolean) => void;
 }
 
 /* ---------- 1 dòng phòng: ô tích + chấm tình trạng + số phòng + ghi chú + nhãn NOTED ---------- */
 function RoomRow({
-  chartId, maPhong, checked, note, dotCls, hidden, onToggle, onSaveNote,
+  chartId, maPhong, checked, note, dotCls, hidden, readOnly, onToggle, onSaveNote,
 }: {
-  chartId: string; maPhong: string; checked: boolean; note: string; dotCls: string; hidden: boolean;
+  chartId: string; maPhong: string; checked: boolean; note: string; dotCls: string; hidden: boolean; readOnly?: boolean;
   onToggle: (v: boolean) => void; onSaveNote: (v: string) => void;
 }) {
   const [draft, setDraft] = useState(note);
@@ -97,8 +101,9 @@ function RoomRow({
         id={`${id}-cb`}
         type="checkbox"
         checked={checked}
+        disabled={readOnly}
         onChange={(e) => onToggle(e.target.checked)}
-        className="w-5 h-5 sm:w-[18px] sm:h-[18px] mx-auto accent-emerald-600 cursor-pointer"
+        className="w-5 h-5 sm:w-[18px] sm:h-[18px] mx-auto accent-emerald-600 cursor-pointer disabled:cursor-default"
         aria-label={`Phòng ${maPhong}`}
       />
       <label htmlFor={`${id}-cb`} className="flex items-center gap-1.5 cursor-pointer select-none">
@@ -108,6 +113,7 @@ function RoomRow({
       <input
         id={`${id}-note`}
         value={draft}
+        readOnly={readOnly}
         onFocus={() => setFocused(true)}
         onChange={(e) => setDraft(e.target.value)}
         onBlur={() => { setFocused(false); if (draft !== note) onSaveNote(draft); }}
@@ -123,7 +129,7 @@ function RoomRow({
   );
 }
 
-export default function TaskChartCard({ chart, cells, search, rooms, onDelete, onUpdateMeta, onUpdateCell }: TaskChartCardProps) {
+export default function TaskChartCard({ chart, cells, search, rooms, onDelete, onUpdateMeta, onUpdateCell, readOnly = false, onToggleShare }: TaskChartCardProps) {
   const [titleDraft, setTitleDraft] = useState(chart.title);
   useEffect(() => setTitleDraft(chart.title), [chart.title]);
   const cardRef = useRef<HTMLDivElement>(null);
@@ -208,7 +214,8 @@ export default function TaskChartCard({ chart, cells, search, rooms, onDelete, o
         <input
           value={titleDraft}
           onChange={(e) => setTitleDraft(e.target.value)}
-          onBlur={() => { if (titleDraft !== chart.title) onUpdateMeta(titleDraft.trim() || 'Task mới', chart.palette); }}
+          onBlur={() => { if (!readOnly && titleDraft !== chart.title) onUpdateMeta(titleDraft.trim() || 'Task mới', chart.palette); }}
+          readOnly={readOnly}
           placeholder="Nhập tên task"
           className="tp-title flex-1 basis-[calc(100%-52px)] sm:basis-[220px] min-w-0 text-[17px] sm:text-[18px] font-extrabold text-slate-800 outline-none border-b-2 border-transparent focus:border-blue-400 px-0.5 py-1 bg-transparent"
         />
@@ -219,6 +226,18 @@ export default function TaskChartCard({ chart, cells, search, rooms, onDelete, o
           <b className="text-[13px] tabular-nums whitespace-nowrap">{totalChecked}/{TOTAL_ROOMS}</b>
         </div>
         <div className="no-print flex items-center gap-2 flex-wrap basis-full sm:basis-auto">
+          {!readOnly && onToggleShare && (
+            <button
+              onClick={() => onToggleShare(!chart.sharedEng)}
+              title={chart.sharedEng ? 'Đang mở cho Kỹ thuật xem — bấm để đóng' : 'Mở để tài khoản Kỹ thuật xem bảng này'}
+              className={`flex-1 sm:flex-none justify-center flex items-center gap-1.5 text-[12px] font-extrabold rounded-xl px-3 min-h-[36px] border ${
+                chart.sharedEng ? 'text-emerald-700 bg-emerald-50 border-emerald-300' : 'text-slate-600 bg-white border-slate-200'
+              }`}
+            >
+              <Wrench className="w-3.5 h-3.5" /> {chart.sharedEng ? 'ĐANG MỞ CHO KỸ THUẬT' : 'MỞ CHO KỸ THUẬT'}
+            </button>
+          )}
+          {!readOnly && (
           <div className="flex items-center gap-1.5 mr-0.5">
             {[1, 2, 3].map((p) => (
               <button
@@ -230,18 +249,21 @@ export default function TaskChartCard({ chart, cells, search, rooms, onDelete, o
               />
             ))}
           </div>
+          )}
           <button
             onClick={handlePrint}
             className="flex-1 sm:flex-none justify-center flex items-center gap-1.5 text-[12px] font-extrabold text-blue-700 bg-blue-50 border border-blue-200 rounded-xl px-3 min-h-[36px]"
           >
             <Printer className="w-3.5 h-3.5" /> IN TASK
           </button>
+          {!readOnly && (
           <button
             onClick={() => setConfirmDelete(true)}
             className="flex-1 sm:flex-none justify-center flex items-center gap-1.5 text-[12px] font-extrabold text-red-600 bg-red-50 border border-red-200 rounded-xl px-3 min-h-[36px]"
           >
             <Trash2 className="w-3.5 h-3.5" /> XÓA TASK
           </button>
+          )}
         </div>
       </div>
 
@@ -305,6 +327,7 @@ export default function TaskChartCard({ chart, cells, search, rooms, onDelete, o
                         note={cell.note}
                         dotCls={HK_DOT[statusOf[maPhong]] || 'bg-slate-300'}
                         hidden={!isVisible(maPhong)}
+                        readOnly={readOnly}
                         onToggle={(v) => onUpdateCell(maPhong, v, cell.note)}
                         onSaveNote={(v) => onUpdateCell(maPhong, cell.checked, v)}
                       />
