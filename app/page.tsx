@@ -10,6 +10,7 @@ import AssignScreen from '@/components/AssignScreen';
 import TaskScreen from '@/components/TaskScreen';
 import TaskChartScreen from '@/components/TaskChartScreen';
 import MaintenanceScreen from '@/components/MaintenanceScreen';
+import EngRepairMap from '@/components/EngRepairMap';
 import LostFoundScreen from '@/components/LostFoundScreen';
 import NoteBoardScreen from '@/components/NoteBoardScreen';
 import SettingsScreen, { THEME_KEY, THEMES } from '@/components/SettingsScreen';
@@ -301,7 +302,9 @@ export default function HomePage() {
           <div className="text-sm text-slate-400 py-10 text-center">Đang tải dữ liệu phòng...</div>
         ) : (
           <>
-            {effectiveScreen === 'sodo' && canAccess('sodo') && <RoomMapScreen rooms={rooms} setRooms={setRoomsTracked} staffList={staffList} account={account} />}
+            {effectiveScreen === 'sodo' && canAccess('sodo') && (account?.vaiTro === 'KyThuat'
+              ? <EngRepairMap rooms={rooms} setRooms={setRoomsTracked} />
+              : <RoomMapScreen rooms={rooms} setRooms={setRoomsTracked} staffList={staffList} account={account} />)}
             {effectiveScreen === 'phancong' && canAccess('phancong') && <AssignScreen rooms={rooms} setRooms={setRoomsTracked} staffList={staffList} />}
             {effectiveScreen === 'nhiemvu' && canAccess('nhiemvu') && <TaskScreen rooms={rooms} setRooms={setRoomsTracked} account={account} />}
             {effectiveScreen === 'baocao' && canAccess('baocao') && <ReportScreen rooms={rooms} account={account} />}
