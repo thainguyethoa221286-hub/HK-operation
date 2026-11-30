@@ -8,7 +8,7 @@ import {
   sbLogin, sbLoginByPassword, sbListAccounts, sbUpdateAccountModules,
   sbLogTaskAction, sbGetTaskHistory, sbGetTodayHistory,
   sbGetKeyLogs, sbBorrowKey, sbReturnKey, sbCloseAllOpenKeys,
-  sbGetTaskCharts, sbCreateTaskChart, sbDeleteTaskChart, sbUpdateTaskChartMeta, sbUpdateTaskCell,
+  sbGetTaskCharts, sbCreateTaskChart, sbDeleteTaskChart, sbUpdateTaskChartMeta, sbUpdateTaskCell, sbUpdateTaskChartShare,
   sbGetMaintenanceIssues, sbCreateMaintenanceIssue, sbUpdateMaintenanceIssue, sbDeleteMaintenanceIssue,
   sbGetLostFoundItems, sbCreateLostFoundItem, sbUpdateLostFoundItem, sbDeleteLostFoundItem,
   sbGetOverdueHistory, sbDeleteOverdueHistoryRow, sbDeleteOverdueRoom, sbClearOverdueHistory, sbGetLinenChangeHistory,
@@ -249,7 +249,7 @@ export async function createMaintenanceIssue(
 
 export async function updateMaintenanceIssue(
   id: number,
-  changes: { issueDescription?: string; status?: string; dueDate?: string }
+  changes: { issueDescription?: string; status?: string; dueDate?: string; notes?: string }
 ): Promise<{ success: boolean }> {
   return sbUpdateMaintenanceIssue(id, changes);
 }
@@ -353,4 +353,9 @@ export async function getAssignGroups(): Promise<Group[]> {
 }
 export async function saveAssignGroups(groups: Group[]): Promise<{ success: boolean }> {
   return sbSaveAssignGroups(groups);
+}
+
+/** Mở / đóng bảng Task cho tài khoản Kỹ thuật */
+export async function updateTaskChartShare(chartId: string, sharedEng: boolean): Promise<{ success: boolean }> {
+  return sbUpdateTaskChartShare(chartId, sharedEng);
 }
