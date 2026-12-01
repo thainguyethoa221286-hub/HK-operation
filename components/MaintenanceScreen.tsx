@@ -4,12 +4,9 @@ import { useEffect, useRef, useState } from 'react';
 import { Wrench, Printer, Plus, CalendarClock, Trash2, Check, Clock, MoreHorizontal, Pencil, X } from 'lucide-react';
 import type { MaintenanceIssue } from '@/lib/types';
 import { getMaintenanceIssues, createMaintenanceIssue, updateMaintenanceIssue, deleteMaintenanceIssue } from '@/lib/api';
+import { NoteLine, buildNoteLine, formatDMYHM, splitNotes } from '@/lib/maintenanceNotes';
 
 const ACCOUNT_KEY = 'hk_pro_account';
-/** Thời điểm hiện trong ghi chú: "dd/MM HH:mm" */
-function noteStamp(d: Date): string {
-  return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-}
 
 /** "dd/MM/yyyy" -> Date (00:00) */
 function parseDMY(s: string): Date | null {
@@ -64,11 +61,13 @@ export default function MaintenanceScreen() {
 
   // Ghi chú: tên người đang đăng nhập (đọc từ tài khoản lưu trên máy) + ô gõ nháp theo từng sự cố
   const [authorName, setAuthorName] = useState('');
+  const [isEng, setIsEng] = useState(false);
   const [noteDrafts, setNoteDrafts] = useState<Record<number, string>>({});
   useEffect(() => {
     try {
       const acc = JSON.parse(localStorage.getItem(ACCOUNT_KEY) || 'null');
       setAuthorName(acc?.hoTen || '');
+      setIsEng(acc?.vaiTro === 'KyThuat');
     } catch {}
   }, []);
 
@@ -151,9 +150,12 @@ export default function MaintenanceScreen() {
   };
 
   const toggleStatus = async (issue: MaintenanceIssue) => {
-    const newStatus = issue.status === 'Đã xong' ? 'Đang xử lý' : 'Đã xong';
-    setIssues((prev) => prev.map((i) => (i.id === issue.id ? { ...i, status: newStatus } : i)));
-    await updateMaintenanceIssue(issue.id, { status: newStatus });
+    // Hoàn thành: ghi giờ sửa + người sửa. Mở lại: xoá hai thông tin đó.
+    const changes: { status: MaintenanceIssue['status']; completedAt: string; completedBy: string } = issue.status === 'Đã xong'
+      ? { status: 'Đang xử lý', completedAt: '', completedBy: '' }
+      : { status: 'Đã xong', completedAt: formatDMYHM(new Date()), completedBy: authorName || 'Chưa rõ' };
+    setIssues((prev) => prev.map((i) => (i.id === issue.id ? { ...i, ...changes } : i)));
+    await updateMaintenanceIssue(issue.id, changes);
   };
 
   // Sửa trực tiếp — gõ ngay vào ô "Lỗi của phòng", lưu khi rời khỏi ô (onBlur)
@@ -190,7 +192,7 @@ export default function MaintenanceScreen() {
     const text = (noteDrafts[issue.id] || '').trim();
     if (!text) return;
     const who = authorName || 'Chưa rõ';
-    const line = `[${noteStamp(new Date())} · ${who}] ${text}`;
+    const line = buildNoteLine(text, who, isEng);
     const notes = issue.notes ? `${issue.notes}\n${line}` : line;
     setIssues((prev) => prev.map((i) => (i.id === issue.id ? { ...i, notes } : i)));
     setNoteDrafts((prev) => ({ ...prev, [issue.id]: '' }));
@@ -289,14 +291,14 @@ export default function MaintenanceScreen() {
 
   /** Ghi chú theo thời gian: hiện các dòng đã ghi + ô thêm dòng mới */
   const NotesBox = (issue: MaintenanceIssue) => {
-    const lines = issue.notes ? issue.notes.split('\n').filter((l) => l.trim()) : [];
+    const lines = splitNotes(issue.notes);
     return (
       <div className="mt-2">
         {lines.length > 0 && (
           <div className="space-y-1 mb-1.5">
             {lines.map((l, i) => (
-              <div key={i} className="text-[11.5px] text-slate-600 bg-slate-50 border border-slate-100 rounded-lg px-2 py-1 leading-snug break-words">
-                {l}
+              <div key={i} className="text-[11.5px] bg-slate-50 border border-slate-100 rounded-lg px-2 py-1 leading-snug break-words">
+                <NoteLine line={l} />
               </div>
             ))}
           </div>
@@ -514,6 +516,7 @@ export default function MaintenanceScreen() {
                       <tr key={issue.id} className={`${ix ? 'border-t border-slate-100' : ''} ${isDone ? 'bg-slate-50/40' : ''} hover:bg-blue-50/30 align-top`}>
                         <td className="px-4 py-3">
                           <div className={`text-[17px] font-extrabold tabular-nums ${isDone ? 'text-slate-400' : 'text-slate-900'}`}>{issue.roomNo}</div>
+                          {issue.completedAt && <div className="text-[11px] text-slate-500 tabular-nums mt-0.5">Sửa: {issue.completedAt}</div>}
                         </td>
                         <td className="px-3 py-2.5 min-w-[180px]" data-desc={issue.id}>
                           {DescInput(issue)}
@@ -545,6 +548,7 @@ export default function MaintenanceScreen() {
                       <div className="flex items-baseline gap-2 min-w-0">
                         <span className={`text-[22px] font-extrabold tabular-nums leading-none ${isDone ? 'text-slate-400' : 'text-slate-900'}`}>{issue.roomNo}</span>
                         <span className="text-[11px] text-slate-400 tabular-nums">{formatReportedDate(issue.reportedDate)}</span>
+                        {issue.completedAt && <span className="text-[11px] text-slate-500 tabular-nums">Sửa: {issue.completedAt}</span>}
                       </div>
                       {ActionMenu(issue)}
                     </div>
