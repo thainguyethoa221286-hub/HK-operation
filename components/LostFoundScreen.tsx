@@ -5,9 +5,18 @@ import { ShoppingBag, Plus, Printer, Search, Edit3, Trash2, X } from 'lucide-rea
 import type { LostFoundItem } from '@/lib/types';
 import { getLostFoundItems, createLostFoundItem, updateLostFoundItem, deleteLostFoundItem } from '@/lib/api';
 
-type StatusFilter = 'all' | 'Lưu kho' | 'Đã trả';
+type Status = LostFoundItem['status'];
+type StatusFilter = 'all' | Status;
+const STATUSES: Status[] = ['Lưu kho', 'Đã trả', 'Khách quay lại lấy'];
 
-const emptyForm = { dateFound: '', roomNo: '', itemDescription: '', foundBy: '', status: 'Lưu kho', notes: '' };
+const emptyForm = { dateFound: '', roomNo: '', itemDescription: '', foundBy: '', status: 'Lưu kho' as Status, notes: '', storageLocation: '', returnDate: '' };
+
+/** Màu viền / chữ của nhãn trạng thái */
+function statusChipCls(status: Status): string {
+  if (status === 'Đã trả') return 'border-emerald-500 text-emerald-600 bg-emerald-50';
+  if (status === 'Khách quay lại lấy') return 'border-blue-500 text-blue-600 bg-blue-50';
+  return 'border-amber-500 text-amber-600 bg-amber-50';
+}
 
 /** dd/MM/yyyy -> yyyy-MM-dd (cho input type=date) và ngược lại */
 function toInputDate(s: string): string {
@@ -70,17 +79,24 @@ export default function LostFoundScreen() {
   };
   const openEdit = (it: LostFoundItem) => {
     setEditingId(it.id);
-    setForm({ dateFound: it.dateFound, roomNo: it.roomNo, itemDescription: it.itemDescription, foundBy: it.foundBy, status: it.status, notes: it.notes });
+    setForm({ dateFound: it.dateFound, roomNo: it.roomNo, itemDescription: it.itemDescription, foundBy: it.foundBy, status: it.status, notes: it.notes, storageLocation: it.storageLocation, returnDate: it.returnDate });
     setShowModal(true);
   };
 
   const handleSave = async () => {
     if (!form.itemDescription.trim()) { alert('Vui lòng nhập tên mặt hàng'); return; }
+    if (form.status === 'Khách quay lại lấy' && !form.returnDate) { alert('Vui lòng chọn ngày khách quay lại'); return; }
+    // Đã trả: xoá vị trí kho. Chỉ Khách quay lại lấy mới giữ ngày hẹn.
+    const payload = {
+      ...form,
+      storageLocation: form.status === 'Đã trả' ? '' : form.storageLocation.trim(),
+      returnDate: form.status === 'Khách quay lại lấy' ? form.returnDate : '',
+    };
     if (editingId) {
-      setItems((prev) => prev.map((i) => (i.id === editingId ? { ...i, ...form, status: form.status as any } : i)));
-      await updateLostFoundItem(editingId, form);
+      setItems((prev) => prev.map((i) => (i.id === editingId ? { ...i, ...payload } : i)));
+      await updateLostFoundItem(editingId, payload);
     } else {
-      const res = await createLostFoundItem(form);
+      const res = await createLostFoundItem(payload);
       if (res.success && res.item) setItems((prev) => [...prev, res.item!]);
     }
     setShowModal(false);
@@ -147,7 +163,7 @@ export default function LostFoundScreen() {
         </div>
       </div>
       <div className="no-print flex items-center gap-2 mb-4">
-        {(['all', 'Lưu kho', 'Đã trả'] as StatusFilter[]).map((s) => (
+        {(['all', ...STATUSES] as StatusFilter[]).map((s) => (
           <button
             key={s}
             onClick={() => setStatusFilter(s)}
@@ -182,6 +198,7 @@ export default function LostFoundScreen() {
                 <th className="px-2 py-2.5 text-left">Tên mục để quên</th>
                 <th className="px-2 py-2.5 text-left">Người tìm thấy</th>
                 <th className="px-2 py-2.5 text-center">Trạng thái</th>
+                <th className="px-2 py-2.5 text-left">Lưu kho</th>
                 <th className="px-2 py-2.5 text-left">Ghi chú</th>
                 <th className="px-2 py-2.5 text-center">Thao tác</th>
               </tr>
@@ -193,13 +210,15 @@ export default function LostFoundScreen() {
                   <td className="px-2 py-2.5 font-bold text-blue-600 whitespace-nowrap">{it.roomNo || 'Không có'}</td>
                   <td className="px-2 py-2.5 text-slate-700 min-w-[200px]">{it.itemDescription}</td>
                   <td className="px-2 py-2.5 text-slate-600 whitespace-nowrap">{it.foundBy}</td>
-                  <td className="px-2 py-2.5 text-center">
-                    <span className={`inline-block font-bold px-2.5 py-1 rounded-full text-[10px] border ${
-                      it.status === 'Đã trả' ? 'border-emerald-500 text-emerald-600 bg-emerald-50' : 'border-amber-500 text-amber-600 bg-amber-50'
-                    }`}>
+                  <td className="px-2 py-2.5 text-center whitespace-nowrap">
+                    <span className={`inline-block font-bold px-2.5 py-1 rounded-full text-[10px] border ${statusChipCls(it.status)}`}>
                       {it.status}
                     </span>
+                    {it.status === 'Khách quay lại lấy' && it.returnDate && (
+                      <div className="text-[11px] font-bold text-blue-700 mt-1">{it.returnDate}</div>
+                    )}
                   </td>
+                  <td className="px-2 py-2.5 text-slate-700 whitespace-nowrap">{it.storageLocation || '-'}</td>
                   <td className="px-2 py-2.5 text-slate-400">{it.notes || '-'}</td>
                   <td className="px-2 py-2.5">
                     <div className="flex items-center justify-center gap-1.5">
@@ -228,6 +247,7 @@ export default function LostFoundScreen() {
               <th className="border border-slate-300 px-2 py-1.5 text-left">Tên mục để quên</th>
               <th className="border border-slate-300 px-2 py-1.5 text-left">Người tìm thấy</th>
               <th className="border border-slate-300 px-2 py-1.5 text-left">Trạng thái</th>
+              <th className="border border-slate-300 px-2 py-1.5 text-left">Lưu kho</th>
               <th className="border border-slate-300 px-2 py-1.5 text-left">Ghi chú</th>
             </tr>
           </thead>
@@ -238,7 +258,8 @@ export default function LostFoundScreen() {
                 <td className="border border-slate-300 px-2 py-1.5 font-bold">{it.roomNo || 'Không có'}</td>
                 <td className="border border-slate-300 px-2 py-1.5">{it.itemDescription}</td>
                 <td className="border border-slate-300 px-2 py-1.5">{it.foundBy}</td>
-                <td className="border border-slate-300 px-2 py-1.5">{it.status}</td>
+                <td className="border border-slate-300 px-2 py-1.5">{it.status}{it.status === 'Khách quay lại lấy' && it.returnDate ? ` · ${it.returnDate}` : ''}</td>
+                <td className="border border-slate-300 px-2 py-1.5">{it.storageLocation || '-'}</td>
                 <td className="border border-slate-300 px-2 py-1.5">{it.notes || '-'}</td>
               </tr>
             ))}
@@ -291,12 +312,37 @@ export default function LostFoundScreen() {
             <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Trạng thái</label>
             <select
               value={form.status}
-              onChange={(e) => setForm({ ...form, status: e.target.value })}
+              onChange={(e) => setForm({ ...form, status: e.target.value as Status })}
               className="w-full border border-slate-200 rounded-lg px-2.5 py-2 text-sm mb-3 bg-slate-50"
             >
-              <option value="Lưu kho">Lưu kho</option>
-              <option value="Đã trả">Đã trả</option>
+              {STATUSES.map((s) => (
+                <option key={s} value={s}>{s}</option>
+              ))}
             </select>
+
+            {form.status !== 'Đã trả' && (
+              <>
+                <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Vị trí lưu kho</label>
+                <input
+                  value={form.storageLocation}
+                  onChange={(e) => setForm({ ...form, storageLocation: e.target.value })}
+                  placeholder="VD: Kho 1 · kệ A2"
+                  className="w-full border border-slate-200 rounded-lg px-2.5 py-2 text-sm mb-3"
+                />
+              </>
+            )}
+
+            {form.status === 'Khách quay lại lấy' && (
+              <>
+                <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Ngày khách quay lại</label>
+                <input
+                  type="date"
+                  value={toInputDate(form.returnDate)}
+                  onChange={(e) => setForm({ ...form, returnDate: fromInputDate(e.target.value) })}
+                  className="w-full border border-slate-200 rounded-lg px-2.5 py-2 text-sm mb-3"
+                />
+              </>
+            )}
 
             <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Ghi chú</label>
             <textarea
