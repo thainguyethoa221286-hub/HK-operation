@@ -483,6 +483,8 @@ function maintenanceRowToIssue(row: any): MaintenanceIssue {
     status: (str(row.status) || 'Đang xử lý') as any,
     dueDate: str(row.due_date),
     notes: str(row.notes),
+    completedAt: str(row.completed_at),
+    completedBy: str(row.completed_by),
   };
 }
 
@@ -505,12 +507,14 @@ export async function sbCreateMaintenanceIssue(roomNo: string, issueDescription:
 }
 
 /** Cập nhật 1 phần (issueDescription/status/dueDate) — field nào không truyền thì giữ nguyên */
-export async function sbUpdateMaintenanceIssue(id: number, changes: { issueDescription?: string; status?: string; dueDate?: string; notes?: string }): Promise<{ success: boolean }> {
+export async function sbUpdateMaintenanceIssue(id: number, changes: { issueDescription?: string; status?: string; dueDate?: string; notes?: string; completedAt?: string; completedBy?: string }): Promise<{ success: boolean }> {
   const row: Record<string, any> = {};
   if (changes.issueDescription !== undefined) row.issue_description = changes.issueDescription;
   if (changes.status !== undefined) row.status = changes.status;
   if (changes.dueDate !== undefined) row.due_date = changes.dueDate;
   if (changes.notes !== undefined) row.notes = changes.notes;
+  if (changes.completedAt !== undefined) row.completed_at = changes.completedAt;
+  if (changes.completedBy !== undefined) row.completed_by = changes.completedBy;
   const { error } = await supabase.from('hkpro_maintenance_issues').update(row).eq('id', id);
   if (error) return { success: false };
   return { success: true };
