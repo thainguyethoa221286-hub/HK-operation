@@ -1,20 +1,20 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 import { Wrench, X, Check, CalendarClock } from 'lucide-react';
 import type { Room, MaintenanceIssue } from '@/lib/types';
 import { getMaintenanceIssues, updateMaintenanceIssue, updateRoomFields } from '@/lib/api';
+import RoomCard from '@/components/RoomCard';
+import { ENG_NAME_KEY, buildNoteLine, appendNoteLine, formatDMYHM, splitNotes, NoteLine } from '@/lib/maintenanceNotes';
 
 /* =========================================================
-   SƠ ĐỒ KỸ THUẬT — chỉ dành cho tài khoản vai trò "Kỹ thuật"
-   - Sơ đồ đầy đủ các phòng nhưng phòng KHÔNG có sự cố bị mờ, không bấm được.
-   - Phòng có cờ "Sửa chữa" hiện thẻ nổi bật; bấm vào mở thẻ chi tiết.
-   - Thẻ có: mô tả lỗi, ngày hẹn sửa, ghi chú theo thời gian, nút Hoàn thành.
-   - Hoàn thành: đóng sự cố (Maintenance -> Đã xong) và gỡ cờ Sửa chữa trên sơ đồ HK.
+   SƠ ĐỒ SỬA CHỮA — chỉ dành cho tài khoản vai trò "Kỹ thuật"
+   - Chỉ hiện các phòng đang có cờ Sửa chữa, mỗi phòng là 1 thẻ cửa (RoomCard).
+   - Dưới thẻ: nội dung sửa + "Hẹn ngày sửa dd/MM/yyyy" (hoặc "Chưa hẹn ngày sửa").
+   - Bấm thẻ mở cửa sổ chi tiết: hẹn ngày, ghi chú, tên kỹ thuật (bắt buộc), Hoàn thành.
+   - Hoàn thành: đóng sự cố (Maintenance -> Đã xong, ghi giờ + người sửa) và gỡ cờ Sửa chữa trên sơ đồ HK.
    ========================================================= */
-
-const ACCOUNT_KEY = 'hk_pro_account';
 
 function pad(n: number) { return String(n).padStart(2, '0'); }
 function formatDMY(d: Date) { return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`; }
@@ -27,7 +27,6 @@ function fromInputDate(s: string): Date | null {
   const m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
   return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : null;
 }
-function noteStamp(d: Date) { return `${pad(d.getDate())}/${pad(d.getMonth() + 1)} ${pad(d.getHours())}:${pad(d.getMinutes())}`; }
 function parseFlags(flags: string): string[] {
   return (flags || '').split(',').map((s) => s.trim()).filter(Boolean);
 }
@@ -48,9 +47,22 @@ export default function EngRepairMap({
   const [noteDraft, setNoteDraft] = useState('');
   const [dueDraft, setDueDraft] = useState('');
   const [busy, setBusy] = useState(false);
-  const [authorName, setAuthorName] = useState('');
+  const [actionError, setActionError] = useState('');
+  const [engName, setEngName] = useState('');
+
+  // Số thao tác ghi đang chạy: trong lúc đó không tải lại danh sách (tránh ghi đè thay đổi vừa bấm)
+  const pendingWrites = useRef(0);
+  const track = async <T,>(fn: () => Promise<T>): Promise<T> => {
+    pendingWrites.current += 1;
+    try {
+      return await fn();
+    } finally {
+      pendingWrites.current -= 1;
+    }
+  };
 
   const refresh = () => {
+    if (pendingWrites.current > 0) return;
     getMaintenanceIssues()
       .then((data) => { setIssues(data); setLoadError(''); })
       .catch((err) => setLoadError(err?.message || 'Không tải được sự cố.'));
@@ -60,8 +72,7 @@ export default function EngRepairMap({
     refresh();
     const timer = setInterval(refresh, 15000);
     try {
-      const acc = JSON.parse(localStorage.getItem(ACCOUNT_KEY) || 'null');
-      setAuthorName(acc?.hoTen || '');
+      setEngName(localStorage.getItem(ENG_NAME_KEY) || '');
     } catch {}
     return () => clearInterval(timer);
   }, []);
@@ -74,10 +85,16 @@ export default function EngRepairMap({
     return list[0] || null;
   };
 
-  // Nhóm phòng theo tầng, tầng nhỏ đến lớn
+  const saveEngName = (value: string) => {
+    setEngName(value);
+    try { localStorage.setItem(ENG_NAME_KEY, value); } catch {}
+  };
+  const nameOk = engName.trim().length > 0;
+
+  // Chỉ các phòng đang sửa, nhóm theo tầng (tầng nhỏ đến lớn)
   const floors = useMemo(() => {
     const map = new Map<string, Room[]>();
-    rooms.forEach((r) => {
+    rooms.filter(hasRepairFlag).forEach((r) => {
       const f = String(r.Tang || '');
       if (!map.has(f)) map.set(f, []);
       map.get(f)!.push(r);
@@ -95,57 +112,96 @@ export default function EngRepairMap({
     const issue = openIssueOf(maPhong);
     setSelectedRoom(maPhong);
     setNoteDraft('');
+    setActionError('');
     const due = issue?.dueDate ? parseDMY(issue.dueDate) : null;
     setDueDraft(toInputDate(due || new Date()));
   };
 
-  /** Thêm 1 dòng ghi chú (không ghi đè) */
+  /** Thêm 1 dòng ghi chú (không ghi đè) — cần có tên kỹ thuật */
   const addNote = async () => {
-    if (!selectedIssue || !noteDraft.trim()) return;
-    const line = `[${noteStamp(new Date())} · ${authorName || 'Kỹ thuật'}] ${noteDraft.trim()}`;
-    const notes = selectedIssue.notes ? `${selectedIssue.notes}\n${line}` : line;
-    setIssues((prev) => prev.map((i) => (i.id === selectedIssue.id ? { ...i, notes } : i)));
+    if (!selectedIssue || !noteDraft.trim() || !nameOk) return;
+    const id = selectedIssue.id;
+    const notes = appendNoteLine(selectedIssue.notes, buildNoteLine(noteDraft, engName.trim(), true));
+    setIssues((prev) => prev.map((i) => (i.id === id ? { ...i, notes } : i)));
     setNoteDraft('');
-    await updateMaintenanceIssue(selectedIssue.id, { notes });
+    setActionError('');
+    try {
+      const res = await track(() => updateMaintenanceIssue(id, { notes }));
+      if (!res.success) throw new Error('save failed');
+    } catch {
+      setActionError('Chưa lưu được ghi chú. Vui lòng thử lại.');
+      refresh();
+    }
   };
 
-  /** Lưu ngày hẹn sửa (trạng thái Hẹn ngày sửa) */
+  /** Lưu ngày hẹn sửa — báo lỗi rõ ràng nếu không lưu được */
   const saveDue = async () => {
-    if (!selectedIssue) return;
+    if (!selectedIssue) {
+      setActionError('Phòng này chưa có ticket Maintenance nên chưa lưu được ngày hẹn.');
+      return;
+    }
     const d = fromInputDate(dueDraft);
-    if (!d) return;
+    if (!d) {
+      setActionError('Chọn ngày hẹn trước khi lưu.');
+      return;
+    }
+    const id = selectedIssue.id;
     const dueDate = formatDMY(d);
-    setIssues((prev) => prev.map((i) => (i.id === selectedIssue.id ? { ...i, dueDate } : i)));
-    await updateMaintenanceIssue(selectedIssue.id, { dueDate });
+    setIssues((prev) => prev.map((i) => (i.id === id ? { ...i, dueDate } : i)));
+    setActionError('');
+    try {
+      const res = await track(() => updateMaintenanceIssue(id, { dueDate }));
+      if (!res.success) throw new Error('save failed');
+    } catch {
+      setActionError('Chưa lưu được ngày hẹn. Vui lòng thử lại.');
+      refresh();
+    }
   };
 
   const clearDue = async () => {
     if (!selectedIssue) return;
-    setIssues((prev) => prev.map((i) => (i.id === selectedIssue.id ? { ...i, dueDate: '' } : i)));
-    await updateMaintenanceIssue(selectedIssue.id, { dueDate: '' });
+    const id = selectedIssue.id;
+    setIssues((prev) => prev.map((i) => (i.id === id ? { ...i, dueDate: '' } : i)));
+    setActionError('');
+    try {
+      const res = await track(() => updateMaintenanceIssue(id, { dueDate: '' }));
+      if (!res.success) throw new Error('save failed');
+    } catch {
+      setActionError('Chưa bỏ được ngày hẹn. Vui lòng thử lại.');
+      refresh();
+    }
   };
 
-  /** Hoàn thành: đóng sự cố + gỡ cờ Sửa chữa trên sơ đồ HK */
+  /** Hoàn thành: đóng sự cố (ghi giờ + tên người sửa) rồi gỡ cờ Sửa chữa trên sơ đồ HK */
   const completeRepair = async () => {
-    if (!selected || busy) return;
+    if (!selected || !nameOk || busy) return;
     setBusy(true);
+    setActionError('');
+    const who = engName.trim();
     const maPhong = selected.MaPhong;
     const flags = parseFlags(selected.Flags).filter((f) => f !== 'SuaChua').join(',');
-    const who = authorName || 'Kỹ thuật';
-    const doneLine = `[${noteStamp(new Date())} · ${who}] Hoàn thành`;
-
-    setRooms((prev) => prev.map((r) => (r.MaPhong === maPhong ? { ...r, Flags: flags } : r)));
-    if (selectedIssue) {
-      const notes = selectedIssue.notes ? `${selectedIssue.notes}\n${doneLine}` : doneLine;
-      setIssues((prev) => prev.map((i) => (i.id === selectedIssue.id ? { ...i, status: 'Đã xong', notes } : i)));
-      await updateMaintenanceIssue(selectedIssue.id, { status: 'Đã xong', notes });
+    try {
+      if (selectedIssue) {
+        const id = selectedIssue.id;
+        const notes = appendNoteLine(selectedIssue.notes, buildNoteLine('Hoàn thành', who, true));
+        const completedAt = formatDMYHM(new Date());
+        const changes: { status: MaintenanceIssue['status']; notes: string; completedAt: string; completedBy: string } = { status: 'Đã xong', notes, completedAt, completedBy: who };
+        const res = await track(() => updateMaintenanceIssue(id, changes));
+        if (!res.success) throw new Error('save failed');
+        setIssues((prev) => prev.map((i) => (i.id === id ? { ...i, ...changes } : i)));
+      }
+      await track(() => updateRoomFields(maPhong, { Flags: flags }));
+      setRooms((prev) => prev.map((r) => (r.MaPhong === maPhong ? { ...r, Flags: flags } : r)));
+      setSelectedRoom(null);
+    } catch {
+      setActionError('Chưa hoàn thành được. Vui lòng thử lại.');
+      refresh();
+    } finally {
+      setBusy(false);
     }
-    await updateRoomFields(maPhong, { Flags: flags });
-    setBusy(false);
-    setSelectedRoom(null);
   };
 
-  const noteLines = selectedIssue?.notes ? selectedIssue.notes.split('\n').filter((l) => l.trim()) : [];
+  const noteLines = splitNotes(selectedIssue?.notes || '');
 
   return (
     <div>
@@ -161,40 +217,32 @@ export default function EngRepairMap({
 
       {loadError && <div className="text-sm text-red-500 mb-3">⚠ {loadError}</div>}
 
+      {floors.length === 0 && !loadError && (
+        <div className="rounded-2xl bg-white border border-dashed border-slate-300 py-10 text-center text-sm text-slate-500">
+          Hiện không có phòng nào cần sửa.
+        </div>
+      )}
+
       <div className="space-y-5">
         {floors.map(({ floor, rooms: floorRooms }) => (
           <div key={floor}>
             <div className="text-[12px] font-bold text-slate-500 mb-2">Tầng {floor}</div>
-            <div className="grid grid-cols-2 sm:grid-cols-4 2xl:grid-cols-8 gap-2">
+            <div className="grid grid-cols-2 sm:grid-cols-4 2xl:grid-cols-8 gap-3">
               {floorRooms.map((room) => {
-                if (!hasRepairFlag(room)) {
-                  return (
-                    <div
-                      key={room.MaPhong}
-                      className="rounded-xl border border-slate-100 bg-slate-50 px-3 py-2.5 opacity-40 select-none"
-                    >
-                      <div className="text-[14px] font-bold tabular-nums text-slate-500">{room.MaPhong}</div>
-                    </div>
-                  );
-                }
                 const issue = openIssueOf(room.MaPhong);
                 const text = issue?.issueDescription || room.GhiChuSuaChua || 'Sửa chữa';
                 return (
-                  <button
-                    key={room.MaPhong}
-                    type="button"
-                    onClick={() => openRoom(room.MaPhong)}
-                    className="text-left rounded-xl border border-orange-300 bg-white px-3 py-2.5 shadow-[0_6px_16px_-12px_rgba(234,88,12,.6)] hover:bg-orange-50 active:scale-[.99]"
-                  >
-                    <div className="flex items-center justify-between gap-1">
-                      <span className="text-[15px] font-extrabold tabular-nums text-slate-900">{room.MaPhong}</span>
-                      <Wrench className="w-3.5 h-3.5 text-orange-600" />
+                  <div key={room.MaPhong} className="flex flex-col">
+                    <div role="button" tabIndex={0} onClick={() => openRoom(room.MaPhong)} className="cursor-pointer">
+                      <RoomCard room={room} readOnly onClick={() => openRoom(room.MaPhong)} />
                     </div>
-                    <div className="text-[11.5px] text-slate-600 truncate mt-0.5">{text}</div>
-                    {issue?.dueDate && (
-                      <div className="text-[11px] font-bold text-blue-700 mt-0.5">Hẹn ngày sửa {issue.dueDate}</div>
-                    )}
-                  </button>
+                    <div className="mt-1.5 px-1">
+                      <div className="text-[11.5px] font-semibold text-slate-700 truncate">{text}</div>
+                      <div className={`text-[11px] font-bold ${issue?.dueDate ? 'text-blue-700' : 'text-slate-400'}`}>
+                        {issue?.dueDate ? `Hẹn ngày sửa ${issue.dueDate}` : 'Chưa hẹn ngày sửa'}
+                      </div>
+                    </div>
+                  </div>
                 );
               })}
             </div>
@@ -227,6 +275,20 @@ export default function EngRepairMap({
               </button>
             </div>
 
+            {/* Tên kỹ thuật — bắt buộc (tài khoản dùng chung nên mỗi người tự nhập) */}
+            <div className="mb-3">
+              <label className="block text-[12px] font-bold text-slate-600 mb-1">
+                Tên kỹ thuật <span className="text-red-500">*</span>
+              </label>
+              <input
+                value={engName}
+                onChange={(e) => saveEngName(e.target.value)}
+                placeholder="Nhập tên của bạn"
+                className={`w-full border rounded-lg px-2.5 py-1.5 text-sm bg-white ${nameOk ? 'border-slate-200' : 'border-orange-300'}`}
+              />
+              {!nameOk && <div className="text-[11px] text-orange-600 mt-1">Nhập tên trước khi ghi chú hoặc hoàn thành.</div>}
+            </div>
+
             {selectedIssue && (
               <>
                 <div className="rounded-xl bg-slate-50 border border-slate-100 p-3 mb-3">
@@ -252,7 +314,9 @@ export default function EngRepairMap({
                   {noteLines.length > 0 && (
                     <div className="space-y-1 mb-2">
                       {noteLines.map((l, i) => (
-                        <div key={i} className="text-[12px] text-slate-600 bg-slate-50 border border-slate-100 rounded-lg px-2 py-1 leading-snug break-words">{l}</div>
+                        <div key={i} className="text-[12px] bg-slate-50 border border-slate-100 rounded-lg px-2 py-1 leading-snug break-words">
+                          <NoteLine line={l} />
+                        </div>
                       ))}
                     </div>
                   )}
@@ -267,7 +331,7 @@ export default function EngRepairMap({
                     <button
                       type="button"
                       onClick={addNote}
-                      disabled={!noteDraft.trim()}
+                      disabled={!noteDraft.trim() || !nameOk}
                       className="rounded-lg px-3 py-1.5 text-xs font-bold text-slate-700 border border-slate-200 bg-white disabled:opacity-40"
                     >
                       Thêm
@@ -277,10 +341,12 @@ export default function EngRepairMap({
               </>
             )}
 
+            {actionError && <div className="text-[12px] text-red-600 font-semibold mb-2">⚠ {actionError}</div>}
+
             <button
               type="button"
               onClick={completeRepair}
-              disabled={busy}
+              disabled={busy || !nameOk}
               className="w-full flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-sm font-extrabold text-white bg-emerald-600 disabled:opacity-50"
             >
               <Check className="w-4 h-4" strokeWidth={3} /> {busy ? 'Đang lưu…' : 'Hoàn thành'}
