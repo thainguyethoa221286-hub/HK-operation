@@ -140,6 +140,10 @@ export interface MaintenanceIssue {
   dueDate: string; // ngày hẹn (Hẹn ngày sửa), rỗng nếu chưa hẹn
   /** Ghi chú theo thời gian, mỗi dòng: "[dd/MM HH:mm · Tên] nội dung" — ghi thêm, không ghi đè */
   notes: string;
+  /** Thời điểm hoàn thành, dạng "dd/MM/yyyy HH:mm" — rỗng nếu chưa xong */
+  completedAt: string;
+  /** Tên người sửa (eng tự nhập bắt buộc khi bấm Hoàn thành) */
+  completedBy: string;
 }
 
 /** ===== MODULE TASK CHART (Nhiệm vụ định kỳ dạng bảng) ===== */
