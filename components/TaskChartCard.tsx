@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Trash2, Printer, ChevronDown, Wrench } from 'lucide-react';
+import { Trash2, Printer, ChevronDown, Wrench, Check } from 'lucide-react';
 import type { TaskChart, TaskChartCell, Room } from '@/lib/types';
 
 /** 55 phòng CỐ ĐỊNH chia theo tầng (777/888/999 thuộc tầng 7/8/9; 102, 104 ghép chung tầng 9) */
@@ -77,6 +77,14 @@ interface TaskChartCardProps {
   readOnly?: boolean;
   /** HK bấm mở / đóng bảng này cho Kỹ thuật xem */
   onToggleShare?: (shared: boolean) => void;
+  /** Bấm Hoàn thành (HK và Kỹ thuật đều có) */
+  onComplete?: () => void;
+  /** Bỏ đánh dấu hoàn thành (chỉ HK) */
+  onUndoComplete?: () => void;
+  /** Lưu bảng vào kho (chỉ HK) */
+  onArchive?: () => void;
+  /** Có được xoá vĩnh viễn bảng này không (Kỹ thuật thì không) */
+  canDelete?: boolean;
 }
 
 /* ---------- 1 dòng phòng: ô tích + chấm tình trạng + số phòng + ghi chú + nhãn NOTED ---------- */
@@ -129,7 +137,7 @@ function RoomRow({
   );
 }
 
-export default function TaskChartCard({ chart, cells, search, rooms, onDelete, onUpdateMeta, onUpdateCell, readOnly = false, onToggleShare }: TaskChartCardProps) {
+export default function TaskChartCard({ chart, cells, search, rooms, onDelete, onUpdateMeta, onUpdateCell, readOnly = false, onToggleShare, onComplete, onUndoComplete, onArchive, canDelete = true }: TaskChartCardProps) {
   const [titleDraft, setTitleDraft] = useState(chart.title);
   useEffect(() => setTitleDraft(chart.title), [chart.title]);
   const cardRef = useRef<HTMLDivElement>(null);
@@ -219,6 +227,11 @@ export default function TaskChartCard({ chart, cells, search, rooms, onDelete, o
           placeholder="Nhập tên task"
           className="tp-title flex-1 basis-[calc(100%-52px)] sm:basis-[220px] min-w-0 text-[17px] sm:text-[18px] font-extrabold text-slate-800 outline-none border-b-2 border-transparent focus:border-blue-400 px-0.5 py-1 bg-transparent"
         />
+        {chart.completedAt && (
+          <span className="inline-flex items-center gap-1.5 text-[12px] font-extrabold text-emerald-700 bg-emerald-50 border border-emerald-300 rounded-lg px-2.5 py-1.5 basis-full sm:basis-auto">
+            <Check className="w-3.5 h-3.5" strokeWidth={3} /> Đã xong · {chart.completedBy} · {chart.completedAt}
+          </span>
+        )}
         <div className="flex items-center gap-2.5 basis-full sm:basis-[220px] sm:flex-none">
           <div className="flex-1 h-2 rounded-full bg-slate-100 border border-slate-200 overflow-hidden">
             <div className="h-full bg-emerald-600 rounded-full transition-all" style={{ width: `${pct}%` }} />
@@ -250,13 +263,37 @@ export default function TaskChartCard({ chart, cells, search, rooms, onDelete, o
             ))}
           </div>
           )}
+          {!readOnly && !chart.completedAt && onComplete && (
+            <button
+              onClick={onComplete}
+              className="flex-1 sm:flex-none justify-center flex items-center gap-1.5 text-[12px] font-extrabold text-white bg-emerald-600 rounded-xl px-3 min-h-[36px]"
+            >
+              <Check className="w-3.5 h-3.5" strokeWidth={3} /> HOÀN THÀNH
+            </button>
+          )}
+          {!readOnly && chart.completedAt && onUndoComplete && (
+            <button
+              onClick={onUndoComplete}
+              className="flex-1 sm:flex-none justify-center flex items-center gap-1.5 text-[12px] font-extrabold text-slate-600 bg-white border border-slate-200 rounded-xl px-3 min-h-[36px]"
+            >
+              BỎ HOÀN THÀNH
+            </button>
+          )}
+          {!readOnly && chart.completedAt && onArchive && (
+            <button
+              onClick={onArchive}
+              className="flex-1 sm:flex-none justify-center flex items-center gap-1.5 text-[12px] font-extrabold text-white bg-slate-800 rounded-xl px-3 min-h-[36px]"
+            >
+              LƯU KHO
+            </button>
+          )}
           <button
             onClick={handlePrint}
             className="flex-1 sm:flex-none justify-center flex items-center gap-1.5 text-[12px] font-extrabold text-blue-700 bg-blue-50 border border-blue-200 rounded-xl px-3 min-h-[36px]"
           >
             <Printer className="w-3.5 h-3.5" /> IN TASK
           </button>
-          {!readOnly && (
+          {!readOnly && canDelete && (
           <button
             onClick={() => setConfirmDelete(true)}
             className="flex-1 sm:flex-none justify-center flex items-center gap-1.5 text-[12px] font-extrabold text-red-600 bg-red-50 border border-red-200 rounded-xl px-3 min-h-[36px]"
