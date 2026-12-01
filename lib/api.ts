@@ -249,7 +249,7 @@ export async function createMaintenanceIssue(
 
 export async function updateMaintenanceIssue(
   id: number,
-  changes: { issueDescription?: string; status?: string; dueDate?: string; notes?: string }
+  changes: { issueDescription?: string; status?: string; dueDate?: string; notes?: string; completedAt?: string; completedBy?: string }
 ): Promise<{ success: boolean }> {
   return sbUpdateMaintenanceIssue(id, changes);
 }
