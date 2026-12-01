@@ -151,8 +151,14 @@ export interface TaskChart {
   id: string;
   title: string;
   palette: 1 | 2 | 3;
-  /** HK bấm "Mở cho Kỹ thuật" thì tài khoản Kỹ thuật mới thấy bảng này (chỉ xem) */
+  /** HK bấm "Mở cho Kỹ thuật" thì tài khoản Kỹ thuật mới thấy bảng này */
   sharedEng: boolean;
+  /** Thời điểm bấm Hoàn thành, "dd/MM/yyyy HH:mm" — rỗng nếu chưa xong */
+  completedAt: string;
+  /** Người bấm Hoàn thành */
+  completedBy: string;
+  /** Thời điểm lưu kho, "dd/MM/yyyy HH:mm" — rỗng nếu đang mở */
+  archivedAt: string;
 }
 export interface TaskChartCell {
   chartId: string;
