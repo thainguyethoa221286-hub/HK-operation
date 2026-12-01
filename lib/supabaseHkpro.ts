@@ -425,6 +425,7 @@ export async function sbGetTaskCharts(): Promise<{ charts: TaskChart[]; cells: T
   if (cellsRes.error) throw new Error('Supabase getTaskCharts (cells) lỗi: ' + cellsRes.error.message);
   const charts: TaskChart[] = (chartsRes.data || []).map((row: any) => ({
     id: str(row.chart_id), title: str(row.title), palette: (Number(row.palette) || 1) as any, sharedEng: !!row.shared_eng,
+    completedAt: str(row.completed_at), completedBy: str(row.completed_by), archivedAt: str(row.archived_at),
   }));
   const cells: TaskChartCell[] = (cellsRes.data || []).map((row: any) => ({
     chartId: str(row.chart_id), maPhong: str(row.ma_phong), checked: !!row.checked, note: str(row.note),
@@ -437,7 +438,7 @@ export async function sbCreateTaskChart(title: string): Promise<{ success: boole
   const id = 'TC' + Date.now();
   const { error } = await supabase.from('hkpro_task_charts').insert({ chart_id: id, title: title || '', palette: 1 });
   if (error) return { success: false, error: 'Supabase createTaskChart lỗi: ' + error.message };
-  return { success: true, chart: { id, title: title || '', palette: 1, sharedEng: false } };
+  return { success: true, chart: { id, title: title || '', palette: 1, sharedEng: false, completedAt: '', completedBy: '', archivedAt: '' } };
 }
 
 /** Xoá 1 bảng Task Chart — xoá cả hkpro_task_charts LẪN toàn bộ ô dữ liệu liên quan (ON DELETE CASCADE) */
@@ -738,6 +739,17 @@ export async function sbSaveAssignGroups(groups: Group[]): Promise<{ success: bo
     { id: 1, groups_json: groups, updated_at: new Date().toISOString() },
     { onConflict: 'id' }
   );
+  if (error) return { success: false };
+  return { success: true };
+}
+
+/** Ghi trạng thái hoàn thành / lưu kho của 1 bảng Task (chỉ các trường được truyền vào) */
+export async function sbUpdateTaskChartStatus(chartId: string, changes: { completedAt?: string; completedBy?: string; archivedAt?: string }): Promise<{ success: boolean }> {
+  const row: Record<string, string> = {};
+  if (changes.completedAt !== undefined) row.completed_at = changes.completedAt;
+  if (changes.completedBy !== undefined) row.completed_by = changes.completedBy;
+  if (changes.archivedAt !== undefined) row.archived_at = changes.archivedAt;
+  const { error } = await supabase.from('hkpro_task_charts').update(row).eq('chart_id', chartId);
   if (error) return { success: false };
   return { success: true };
 }
