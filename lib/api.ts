@@ -266,13 +266,14 @@ export async function getLostFoundItems(): Promise<LostFoundItem[]> {
 
 export async function createLostFoundItem(item: {
   dateFound: string; roomNo: string; itemDescription: string; foundBy: string; status: string; notes: string;
+  storageLocation?: string; returnDate?: string;
 }): Promise<{ success: boolean; item?: LostFoundItem; error?: string }> {
   return sbCreateLostFoundItem(item);
 }
 
 export async function updateLostFoundItem(
   id: number,
-  item: { dateFound: string; roomNo: string; itemDescription: string; foundBy: string; status: string; notes: string }
+  item: { dateFound: string; roomNo: string; itemDescription: string; foundBy: string; status: string; notes: string; storageLocation?: string; returnDate?: string }
 ): Promise<{ success: boolean }> {
   return sbUpdateLostFoundItem(id, item);
 }
