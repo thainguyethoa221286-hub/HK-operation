@@ -8,7 +8,7 @@ import {
   sbLogin, sbLoginByPassword, sbListAccounts, sbUpdateAccountModules,
   sbLogTaskAction, sbGetTaskHistory, sbGetTodayHistory,
   sbGetKeyLogs, sbBorrowKey, sbReturnKey, sbCloseAllOpenKeys,
-  sbGetTaskCharts, sbCreateTaskChart, sbDeleteTaskChart, sbUpdateTaskChartMeta, sbUpdateTaskCell, sbUpdateTaskChartShare,
+  sbGetTaskCharts, sbCreateTaskChart, sbDeleteTaskChart, sbUpdateTaskChartMeta, sbUpdateTaskCell, sbUpdateTaskChartShare, sbUpdateTaskChartStatus,
   sbGetMaintenanceIssues, sbCreateMaintenanceIssue, sbUpdateMaintenanceIssue, sbDeleteMaintenanceIssue,
   sbGetLostFoundItems, sbCreateLostFoundItem, sbUpdateLostFoundItem, sbDeleteLostFoundItem,
   sbGetOverdueHistory, sbDeleteOverdueHistoryRow, sbDeleteOverdueRoom, sbClearOverdueHistory, sbGetLinenChangeHistory,
@@ -358,4 +358,12 @@ export async function saveAssignGroups(groups: Group[]): Promise<{ success: bool
 /** Mở / đóng bảng Task cho tài khoản Kỹ thuật */
 export async function updateTaskChartShare(chartId: string, sharedEng: boolean): Promise<{ success: boolean }> {
   return sbUpdateTaskChartShare(chartId, sharedEng);
+}
+
+/** Hoàn thành / bỏ hoàn thành / lưu kho / khôi phục một bảng Task */
+export async function updateTaskChartStatus(
+  chartId: string,
+  changes: { completedAt?: string; completedBy?: string; archivedAt?: string }
+): Promise<{ success: boolean }> {
+  return sbUpdateTaskChartStatus(chartId, changes);
 }
