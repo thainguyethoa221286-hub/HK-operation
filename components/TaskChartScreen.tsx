@@ -126,8 +126,10 @@ export default function TaskChartScreen({ rooms = [], viewerRole = 'Admin' }: { 
               cells={cells.filter((c) => c.chartId === chart.id)}
               search={search}
               rooms={rooms}
-              readOnly={isEng}
-              onToggleShare={(shared) => handleToggleShare(chart.id, shared)}
+              readOnly={false}
+              // Kỹ thuật có toàn quyền dùng bảng được HK mở (tick, ghi chú, đổi tiêu đề/màu, xoá).
+              // Riêng nút "MỞ CHO KỸ THUẬT" vẫn chỉ HK bấm để đóng/mở chia sẻ.
+              onToggleShare={isEng ? undefined : (shared) => handleToggleShare(chart.id, shared)}
               onDelete={() => handleDeleteChart(chart.id)}
               onUpdateMeta={(title, palette) => handleUpdateMeta(chart.id, title, palette)}
               onUpdateCell={(maPhong, checked, note) => handleUpdateCell(chart.id, maPhong, checked, note)}
