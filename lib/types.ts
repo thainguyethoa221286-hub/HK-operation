@@ -125,8 +125,12 @@ export interface LostFoundItem {
   roomNo: string;
   itemDescription: string;
   foundBy: string;
-  status: 'Lưu kho' | 'Đã trả';
+  status: 'Lưu kho' | 'Đã trả' | 'Khách quay lại lấy';
   notes: string;
+  /** Vị trí lưu kho, nhập tự do (VD "Kho 1 · kệ A2") — xoá khi Đã trả */
+  storageLocation: string;
+  /** Ngày khách hẹn quay lại, dd/MM/yyyy — chỉ dùng khi trạng thái Khách quay lại lấy */
+  returnDate: string;
 }
 
 /** ===== MODULE MAINTENANCE (Sửa chữa / Bảo trì) ===== */
