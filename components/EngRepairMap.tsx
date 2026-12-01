@@ -236,9 +236,9 @@ export default function EngRepairMap({
                     <div role="button" tabIndex={0} onClick={() => openRoom(room.MaPhong)} className="cursor-pointer">
                       <RoomCard room={room} readOnly onClick={() => openRoom(room.MaPhong)} />
                     </div>
-                    <div className="mt-1.5 px-1">
-                      <div className="text-[11.5px] font-semibold text-slate-700 truncate">{text}</div>
-                      <div className={`text-[11px] font-bold ${issue?.dueDate ? 'text-blue-700' : 'text-slate-400'}`}>
+                    <div className="mt-1.5 rounded-xl border border-red-300 bg-red-50 px-2.5 py-2">
+                      <div className="text-[15px] font-bold text-red-700 leading-snug break-words">{text}</div>
+                      <div className={`text-[13px] font-bold mt-0.5 ${issue?.dueDate ? 'text-blue-700' : 'text-slate-500'}`}>
                         {issue?.dueDate ? `Hẹn ngày sửa ${issue.dueDate}` : 'Chưa hẹn ngày sửa'}
                       </div>
                     </div>
