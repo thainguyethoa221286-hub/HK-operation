@@ -538,6 +538,8 @@ function lostFoundRowToItem(row: any): LostFoundItem {
     foundBy: str(row.found_by),
     status: (str(row.status) || 'Lưu kho') as any,
     notes: str(row.notes),
+    storageLocation: str(row.storage_location),
+    returnDate: str(row.return_date),
   };
 }
 
@@ -549,11 +551,13 @@ export async function sbGetLostFoundItems(): Promise<LostFoundItem[]> {
 
 export async function sbCreateLostFoundItem(item: {
   dateFound: string; roomNo: string; itemDescription: string; foundBy: string; status: string; notes: string;
+  storageLocation?: string; returnDate?: string;
 }): Promise<{ success: boolean; item?: LostFoundItem; error?: string }> {
   const dateFound = item.dateFound || fmtDdMmYyyy(new Date());
   const { data, error } = await supabase.from('hkpro_lost_found_items').insert({
     date_found: dateFound, room_no: item.roomNo || '', item_description: item.itemDescription || '',
     found_by: item.foundBy || '', status: item.status || 'Lưu kho', notes: item.notes || '',
+    storage_location: item.storageLocation || '', return_date: item.returnDate || '',
   }).select().single();
   if (error) return { success: false, error: 'Supabase createLostFoundItem lỗi: ' + error.message };
   return { success: true, item: lostFoundRowToItem(data) };
@@ -561,11 +565,12 @@ export async function sbCreateLostFoundItem(item: {
 
 export async function sbUpdateLostFoundItem(
   id: number,
-  item: { dateFound: string; roomNo: string; itemDescription: string; foundBy: string; status: string; notes: string }
+  item: { dateFound: string; roomNo: string; itemDescription: string; foundBy: string; status: string; notes: string; storageLocation?: string; returnDate?: string }
 ): Promise<{ success: boolean }> {
   const { error } = await supabase.from('hkpro_lost_found_items').update({
     date_found: item.dateFound || '', room_no: item.roomNo || '', item_description: item.itemDescription || '',
     found_by: item.foundBy || '', status: item.status || 'Lưu kho', notes: item.notes || '',
+    storage_location: item.storageLocation || '', return_date: item.returnDate || '',
   }).eq('id', id);
   if (error) return { success: false };
   return { success: true };
